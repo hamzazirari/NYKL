@@ -105,7 +105,7 @@ export default function LetterPage() {
             <p>Just keep being the amazing person you are no pressure, no rushing, just at your own pace.</p>
             <p>Another thing keep that smile on your face all the time. I like it a lot, and you know the rest because I've told you a bunch of times.</p>
             <p>There are certain people who make the world a better place just by being in it... and you are definitely one of those people.</p>
-            <p className="letter-postscript">Eyes are just eyes, hta katl9a jouj 3inin kaykhaliwk tebtesem kol merra katshouf fihum.</p>
+            <p className="letter-postscript">Eyes are just eyes, hta katl9a jouj 3inin kaykhaliwk tebtassem kol merra katshouf fihum.</p>
           </div>
         </article>
       </div>
