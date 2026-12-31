@@ -28,7 +28,7 @@ This project uses `base: './'`, so built assets are relative and both pages work
 1. Push the repository to GitHub.
 2. Open **Settings > Pages**.
 3. Set **Source** to **GitHub Actions**.
-4. Use the included workflow or the same workflow structure in `.github/workflows/deploy.yml`.
+4. In **Actions**, run **Deploy to GitHub Pages** (or push a new commit) and confirm both jobs succeed.
 5. Once deployed, share:
    - `https://USERNAME.github.io/REPOSITORY/`
    - `https://USERNAME.github.io/REPOSITORY/letter.html`
