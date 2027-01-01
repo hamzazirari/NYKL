@@ -1,18 +1,118 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import Background from '../components/Background'
 
 export default function LetterPage() {
   const [opened, setOpened] = useState(false)
+  const [audioAvailable, setAudioAvailable] = useState(false)
+  const [audioPlaying, setAudioPlaying] = useState(false)
+  const [audioError, setAudioError] = useState('')
   const stageRef = useRef(null)
   const envelopeRef = useRef(null)
   const flapRef = useRef(null)
   const paperRef = useRef(null)
   const contentRef = useRef(null)
+  const ambientAudioRef = useRef(null)
+
+  const setAmbientPlayback = (shouldPlay) => {
+    const audio = ambientAudioRef.current
+    if (!audio) return
+
+    const playback = shouldPlay ? audio.context.resume() : audio.context.suspend()
+    playback.then(() => {
+      setAudioPlaying(shouldPlay)
+      setAudioError('')
+    }).catch((error) => {
+      console.error(`Unable to ${shouldPlay ? 'resume' : 'pause'} ambient audio`, error)
+      setAudioError('Ambient sound could not be played in this browser.')
+      setAudioPlaying(false)
+    })
+  }
+
+  const startAmbientAudio = () => {
+    if (!ambientAudioRef.current) {
+      if (typeof window.AudioContext === 'undefined') {
+        setAudioError('Ambient sound is not supported in this browser.')
+        return
+      }
+
+      let context
+      try {
+        context = new window.AudioContext()
+        const filter = context.createBiquadFilter()
+        const masterGain = context.createGain()
+        const notes = [
+          [130.81, 164.81, 196, 261.63],
+          [110, 130.81, 164.81, 220],
+          [87.31, 130.81, 174.61, 220],
+          [98, 146.83, 196, 246.94]
+        ]
+        const voices = notes[0].map((frequency, index) => {
+          const oscillator = context.createOscillator()
+          const voiceGain = context.createGain()
+          oscillator.type = 'sine'
+          oscillator.frequency.value = frequency
+          voiceGain.gain.value = [0.22, 0.12, 0.07, 0.035][index]
+          oscillator.connect(voiceGain)
+          voiceGain.connect(filter)
+          oscillator.start()
+          return oscillator
+        })
+        const lfo = context.createOscillator()
+        const lfoGain = context.createGain()
+        filter.type = 'lowpass'
+        filter.frequency.value = 720
+        masterGain.gain.setValueAtTime(0, context.currentTime)
+        masterGain.gain.setTargetAtTime(0.12, context.currentTime, 0.8)
+        lfo.frequency.value = 0.08
+        lfoGain.gain.value = 0.018
+        lfo.connect(lfoGain)
+        lfoGain.connect(masterGain.gain)
+        filter.connect(masterGain)
+        masterGain.connect(context.destination)
+        lfo.start()
+
+        let chordIndex = 0
+        const timerId = window.setInterval(() => {
+          chordIndex = (chordIndex + 1) % notes.length
+          voices.forEach((voice, index) => {
+            voice.frequency.setTargetAtTime(notes[chordIndex][index], context.currentTime, 2.5)
+          })
+        }, 12000)
+
+        ambientAudioRef.current = { context, voices, lfo, timerId }
+        setAudioAvailable(true)
+      } catch (error) {
+        if (context) {
+          context.close().catch((closeError) => {
+            console.error('Unable to close ambient audio after initialization failed', closeError)
+          })
+        }
+        console.error('Unable to create ambient audio', error)
+        setAudioError('Ambient sound could not be initialized.')
+        return
+      }
+    }
+
+    setAmbientPlayback(true)
+  }
+
+  useEffect(() => () => {
+    const audio = ambientAudioRef.current
+    if (!audio) return
+
+    window.clearInterval(audio.timerId)
+    audio.voices.forEach((voice) => voice.stop())
+    audio.lfo.stop()
+    audio.context.close().catch((error) => {
+      console.error('Unable to close ambient audio', error)
+    })
+  }, [])
 
   const openEnvelope = () => {
     if (opened) return
     setOpened(true)
+    startAmbientAudio()
 
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const envelope = envelopeRef.current
@@ -75,6 +175,15 @@ export default function LetterPage() {
   return (
     <main ref={stageRef} className={`letter-page ${opened ? 'is-opened' : ''}`}>
       <Background density={90} colorful />
+      {opened && audioAvailable && (
+        <div className="audio-controls">
+          <span>Ambient sound</span>
+          <button type="button" onClick={() => setAmbientPlayback(!audioPlaying)} aria-pressed={audioPlaying}>
+            {audioPlaying ? 'Pause' : 'Play'}
+          </button>
+        </div>
+      )}
+      {audioError && <p className="audio-status" role="status">{audioError}</p>}
       <div className="letter-stage">
         <div ref={envelopeRef} className="envelope-wrap" onClick={openEnvelope} role="button" tabIndex={opened ? -1 : 0} aria-label="Open the letter" onKeyDown={(event) => {
           if (event.key === 'Enter' || event.key === ' ') openEnvelope()
