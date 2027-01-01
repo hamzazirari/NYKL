@@ -21,7 +21,7 @@ npm run preview
 
 The result is written to `dist/` and includes `index.html` and `letter.html`.
 
-The letter page uses a quiet, original ambient sound synthesized in the browser. It starts only after the envelope is opened and can be paused or resumed; no music file is required.
+The letter page plays `public/audio/letter-background.mp3` after the envelope is opened. Playback can be paused or resumed and never starts automatically.
 
 ## GitHub Pages
 
