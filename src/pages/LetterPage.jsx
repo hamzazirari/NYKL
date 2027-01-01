@@ -42,17 +42,17 @@ export default function LetterPage() {
         const filter = context.createBiquadFilter()
         const masterGain = context.createGain()
         const notes = [
-          [130.81, 164.81, 196, 261.63],
-          [110, 130.81, 164.81, 220],
-          [87.31, 130.81, 174.61, 220],
-          [98, 146.83, 196, 246.94]
+          [261.63, 329.63, 392, 523.25],
+          [220, 261.63, 329.63, 440],
+          [174.61, 261.63, 349.23, 440],
+          [196, 293.66, 392, 493.88]
         ]
         const voices = notes[0].map((frequency, index) => {
           const oscillator = context.createOscillator()
           const voiceGain = context.createGain()
           oscillator.type = 'sine'
           oscillator.frequency.value = frequency
-          voiceGain.gain.value = [0.22, 0.12, 0.07, 0.035][index]
+          voiceGain.gain.value = [0.32, 0.2, 0.14, 0.09][index]
           oscillator.connect(voiceGain)
           voiceGain.connect(filter)
           oscillator.start()
@@ -61,11 +61,11 @@ export default function LetterPage() {
         const lfo = context.createOscillator()
         const lfoGain = context.createGain()
         filter.type = 'lowpass'
-        filter.frequency.value = 720
+        filter.frequency.value = 1800
         masterGain.gain.setValueAtTime(0, context.currentTime)
-        masterGain.gain.setTargetAtTime(0.12, context.currentTime, 0.8)
+        masterGain.gain.setTargetAtTime(0.22, context.currentTime, 0.8)
         lfo.frequency.value = 0.08
-        lfoGain.gain.value = 0.018
+        lfoGain.gain.value = 0.025
         lfo.connect(lfoGain)
         lfoGain.connect(masterGain.gain)
         filter.connect(masterGain)
@@ -79,8 +79,26 @@ export default function LetterPage() {
             voice.frequency.setTargetAtTime(notes[chordIndex][index], context.currentTime, 2.5)
           })
         }, 12000)
+        const melody = [523.25, 659.25, 783.99, 659.25, 587.33, 698.46, 880, 698.46]
+        let melodyIndex = 0
+        const melodyTimerId = window.setInterval(() => {
+          if (context.state !== 'running') return
 
-        ambientAudioRef.current = { context, voices, lfo, timerId }
+          const now = context.currentTime
+          const oscillator = context.createOscillator()
+          const envelope = context.createGain()
+          oscillator.frequency.value = melody[melodyIndex]
+          melodyIndex = (melodyIndex + 1) % melody.length
+          envelope.gain.setValueAtTime(0.0001, now)
+          envelope.gain.exponentialRampToValueAtTime(0.16, now + 0.06)
+          envelope.gain.exponentialRampToValueAtTime(0.0001, now + 1.4)
+          oscillator.connect(envelope)
+          envelope.connect(filter)
+          oscillator.start(now)
+          oscillator.stop(now + 1.45)
+        }, 1800)
+
+        ambientAudioRef.current = { context, voices, lfo, timerId, melodyTimerId }
         setAudioAvailable(true)
       } catch (error) {
         if (context) {
@@ -102,6 +120,7 @@ export default function LetterPage() {
     if (!audio) return
 
     window.clearInterval(audio.timerId)
+    window.clearInterval(audio.melodyTimerId)
     audio.voices.forEach((voice) => voice.stop())
     audio.lfo.stop()
     audio.context.close().catch((error) => {
