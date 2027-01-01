@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import gsap from 'gsap'
 import Background from '../components/Background'
 
@@ -12,6 +12,8 @@ export default function LetterPage() {
   const paperRef = useRef(null)
   const contentRef = useRef(null)
   const audioRef = useRef(null)
+  const userPausedAudioRef = useRef(false)
+  const resumeTimerRef = useRef(null)
 
   const playBackgroundAudio = () => {
     const audio = audioRef.current
@@ -33,11 +35,55 @@ export default function LetterPage() {
     if (!audio) return
 
     if (audio.paused) {
+      userPausedAudioRef.current = false
       playBackgroundAudio()
     } else {
+      userPausedAudioRef.current = true
+      window.clearTimeout(resumeTimerRef.current)
       audio.pause()
     }
   }
+
+  const handleBackgroundPause = () => {
+    setAudioPlaying(false)
+    const audio = audioRef.current
+    if (!opened || userPausedAudioRef.current || !audio || audio.ended || document.visibilityState !== 'visible') return
+
+    window.clearTimeout(resumeTimerRef.current)
+    resumeTimerRef.current = window.setTimeout(() => {
+      const currentAudio = audioRef.current
+      if (
+        document.visibilityState === 'visible'
+        && !userPausedAudioRef.current
+        && currentAudio?.paused
+        && !currentAudio.ended
+      ) {
+        playBackgroundAudio()
+      }
+    }, 350)
+  }
+
+  useEffect(() => {
+    if (!opened) return undefined
+
+    const resumeVisibleAudio = () => {
+      const audio = audioRef.current
+      if (
+        document.visibilityState === 'visible'
+        && !userPausedAudioRef.current
+        && audio?.paused
+        && !audio.ended
+      ) {
+        playBackgroundAudio()
+      }
+    }
+
+    document.addEventListener('visibilitychange', resumeVisibleAudio)
+    return () => {
+      document.removeEventListener('visibilitychange', resumeVisibleAudio)
+      window.clearTimeout(resumeTimerRef.current)
+    }
+  }, [opened])
 
   const openEnvelope = () => {
     if (opened) return
@@ -111,7 +157,7 @@ export default function LetterPage() {
         preload="none"
         loop
         onPlay={() => setAudioPlaying(true)}
-        onPause={() => setAudioPlaying(false)}
+        onPause={handleBackgroundPause}
       />
       {opened && (
         <div className="audio-controls">
